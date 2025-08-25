@@ -39,6 +39,12 @@
       <script src="{{ 'animations.js' | asset_url }}" defer="defer"></script>
     {%- endif -%}
 
+
+    {% if settings.card_swatches %} 
+      <script src="{{ 'card-product-variant-selection-custom.js' | asset_url }}" defer="defer"></script>
+    {% endif %}
+   
+
     {{ content_for_header }}
 
     {%- liquid
@@ -220,6 +226,10 @@
         --variant-pills-shadow-horizontal-offset: {{ settings.variant_pills_shadow_horizontal_offset }}px;
         --variant-pills-shadow-vertical-offset: {{ settings.variant_pills_shadow_vertical_offset }}px;
         --variant-pills-shadow-blur-radius: {{ settings.variant_pills_shadow_blur }}px;
+
+
+        --cart-bubble-color: {{ settings.cart_bubble_color }};
+
       }
 
       *,
@@ -257,6 +267,16 @@
 
     {{ 'base.css' | asset_url | stylesheet_tag }}
     <link rel="stylesheet" href="{{ 'component-cart-items.css' | asset_url }}" media="print" onload="this.media='all'">
+
+
+    {% if settings.enable_custom_cart_bubble %}
+      {{ 'component-cart-count-bubble-custom.css' | asset_url | stylesheet_tag }}
+      {% if settings.enable_cart_bubble_animation %}
+        {{ 'component-cart-count-bubble-animation.css' | asset_url | stylesheet_tag }}
+      {% endif %}    
+    {% endif %}  
+
+
 
     {%- if settings.cart_type == 'drawer' -%}
       {{ 'component-cart-drawer.css' | asset_url | stylesheet_tag }}
@@ -299,6 +319,11 @@
   </head>
 
   <body class="gradient{% if settings.animations_hover_elements != 'none' %} animate--hover-{{ settings.animations_hover_elements }}{% endif %}">
+
+
+    <div id="menu-backdrop"></div>
+
+
     <a class="skip-to-content-link button visually-hidden" href="#MainContent">
       {{ 'accessibility.skip_to_text' | t }}
     </a>
@@ -308,6 +333,8 @@
     {%- endif -%}
 
     {% sections 'header-group' %}
+
+    {% section 'breadcrumbs-custom' %}
 
     <main id="MainContent" class="content-for-layout focus-none" role="main" tabindex="-1">
       {{ content_for_layout }}
@@ -371,6 +398,12 @@
 
     {%- if settings.cart_type == 'drawer' -%}
       <script src="{{ 'cart-drawer.js' | asset_url }}" defer="defer"></script>
+
+      {% if settings.enable_cart_upsell %}
+        <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+        <script src="{{ 'cart-drawer-recommendations.js' | asset_url }}" defer="defer"></script>
+      {% endif %}
+
     {%- endif -%}
   </body>
 </html>

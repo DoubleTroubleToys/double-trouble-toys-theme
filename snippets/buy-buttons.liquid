@@ -28,6 +28,14 @@
       class="product-form"
       data-hide-errors="{{ gift_card_recipient_feature_active }}"
       data-section-id="{{ section.id }}"
+
+      {% if settings.cart_upsell_variant_id and settings.default_upsell_enabled_in_cart %}
+        data-upsell-variant-id="{{ settings.cart_upsell_variant_id }}"
+        {% if settings.cart_simple_upsell_exclusions %}
+          data-upsell-exclusion-list="{{ settings.cart_simple_upsell_exclusions | escape }}"
+        {% endif %}
+      {% endif %}
+      
     >
       <div class="product-form__error-message-wrapper" role="alert" hidden>
         <span class="svg-wrapper">
@@ -55,6 +63,55 @@
           {% endif %}
           class="product-variant-id"
         >
+
+        {%- for block in section.blocks -%}
+          {% assign custom_input_properties = product.metafields.custom.custom_input_properties_to_enable | remove: '[' | remove: ']' | remove: '"' | split: ',' %}
+          {% assign current_property = block.settings.property_name | strip %}
+          {% for property in custom_input_properties %}
+            {% assign trimmed_property = property | strip %}
+            {% if trimmed_property == current_property %}
+              {%- case block.type -%}
+                {%- when 'custom_text_input' -%}
+                  <input 
+                    type="hidden"
+                    name="properties[{{ block.settings.property_name }}]" 
+                    id="hidden-{{ block.id }}-{{ block.settings.property_name | handle }}" 
+                    class="product-form-input custom-text-input"
+                    data-property-name="{{ block.settings.property_name }}"
+                  >
+                {%- when 'custom_checkbox_input' -%}
+                    <input 
+                      type="hidden"
+                      name="properties[{{ block.settings.property_name }}]" 
+                      id="hidden-{{ block.id }}-{{ block.settings.property_name | handle }}"
+                      value="{% if block.settings.default_checked %}Yes{% else %}No{% endif %}"
+                    >
+                {%- when 'custom_options_picker' -%}
+                  {% assign custom_options_pickers = product.metafields.custom.custom_options_pickers_to_enable.value %}
+                  {% assign matching_metaobject = nil %}
+                  {% for metaobject in custom_options_pickers %}
+                    {% if metaobject.option_name == current_property %}
+                      {% assign matching_metaobject = metaobject %}
+                      {% break %}
+                    {% endif %}
+                  {% endfor %}
+                  {% if matching_metaobject %}
+                    {% assign option_name = matching_metaobject.option_name %}
+                    {% assign option_values = matching_metaobject.option_values.value %}
+                    {% assign first_option_value = option_values | first %}
+                    <input 
+                      type="hidden"
+                      name="properties[{{ option_name }}]" 
+                      value="{{ first_option_value }}" 
+                      class="product-form-input line-item-prop"
+                      id="product-form-input-{{ option_name | handle }}-{{ block.id }}"
+                    >
+                  {% endif %}
+              {%- endcase -%}
+              {% break %}
+            {% endif %}
+          {% endfor %}
+        {%- endfor -%}
 
         {%- if gift_card_recipient_feature_active -%}
           {%- render 'gift-card-recipient-form', product: product, form: form, section: section -%}

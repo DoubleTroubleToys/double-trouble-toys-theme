@@ -28,6 +28,70 @@
   {{ 'quick-order-list.css' | asset_url | stylesheet_tag }}
   {{ 'quantity-popover.css' | asset_url | stylesheet_tag }}
 {%- endunless -%}
+
+
+{% assign use_card_swatches = false %}
+{% if settings.card_swatches %}
+  {% unless disable_card_swatches %}
+    {% assign use_card_swatches = true %}
+  {% endunless %}
+{% endif %}
+{% if use_card_swatches %} 
+  {% capture variant_map_json %}{% endcapture %}
+  {% assign isFirstVariant = true %}
+  {% for variant in card_product.variants %}
+    {% if variant.featured_media %}
+      {% capture variant_map_json %}{{ variant_map_json }}{% unless isFirstVariant %},{% endunless %}"{{ variant.id }}":{"imageUrl":"{{ variant.featured_media | img_url: 'master' }}","productUrl":"{{ card_product.url }}{% if card_product.url contains '?' %}&{% else %}?{% endif %}variant={{ variant.id }}"}{% endcapture %}
+      {% assign isFirstVariant = false %}
+    {% endif %}
+  {% endfor %}
+  {% assign variant_map_json = '{' | append: variant_map_json | append: '}' %}
+
+  <style>
+    :root {
+      --card-swatch-height: {{ settings.card_swatch_size_custom }}px;
+      --card-swatch-width: {% if settings.card_swatch_shape_custom == 'aspect_ratio' %}{{ settings.card_swatch_width_custom }}px{% else %}{{ settings.card_swatch_size_custom }}px{% endif %};
+      --card-swatch-border-radius: {% case settings.card_swatch_shape_custom %}
+        {% when 'circle' %}50%
+        {% when 'square' %}0%
+        {% when 'aspect_ratio' %}0%
+        {% else %}0%
+      {% endcase %};
+    }
+  </style>
+  {{ 'component-card-variant-swatch-custom.css' | asset_url | stylesheet_tag }}
+  
+  {% assign variant_option_name = settings.card_variant_option_name %}
+  {% assign lazy_load_all_variants = settings.card_swatch_lazy_load %} 
+  {% if card_product.metafields.custom.variant_swatch_map_override.value %}
+    {% assign target_entry = card_product.metafields.custom.variant_swatch_map_override.value %}
+  {% else %}  
+    {% assign entry_title = settings.card_variant_swatch_metaobject %}
+    {% assign target_entry = nil %}
+    {% for entry in shop.metaobjects.variant_swatch_map.values %}
+      {% if entry.title == entry_title  %}
+        {% assign target_entry = entry %}
+        {% break %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+
+  {% if target_entry %}
+    {% assign variant_images_data = target_entry.variant_images_json %}
+  {% else %}
+    {% assign variant_images_data = nil %}
+  {% endif %}
+  
+  <span class="card-product-custom-div" 
+    data-section-id="{{ section.id }}" 
+    data-product-id="{{ card_product.id }}"
+    data-lazy-load-all-variants="{{ lazy_load_all_variants }}"
+    data-variant-map='{{ variant_map_json | strip_newlines | escape }}'
+  >
+{% endif %}
+
+
+
 {%- if card_product and card_product != empty -%}
   {%- liquid
     assign ratio = 1
@@ -124,6 +188,7 @@
               </a>
             </h3>
           </div>
+          {% comment %}
           <div class="card__badge {{ settings.badge_position }}">
             {%- if card_product.available == false -%}
               <span
@@ -141,10 +206,139 @@
               </span>
             {%- endif -%}
           </div>
+          {% endcomment %}
+
+
+          {%- assign positions = 'bottom left,bottom right,top left,top right' | split: ',' -%}
+          {%- for position in positions -%}
+            <div class="card__badge {{ position }}">
+              {%- if settings.badge_display_order == 'normal' -%}
+                {%- if settings.badge_position == position -%}
+                  {%- render 'custom-badge-product-card', 
+                     badge_type: "standard",
+                     product: card_product,
+                     section_id: section_id
+                  -%}
+                {%- endif -%}
+                {%- if card_product.metafields.custom.custom_badge_1 == true and settings.custom_badge_1_position == position -%}
+                  {%- if settings.custom_badge_1_enable == "product_cards" or settings.custom_badge_1_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_1_option, 
+                       custom_badge_color_scheme: settings.custom_badge_1_color_scheme, 
+                       custom_badge_text: settings.custom_badge_1_text, 
+                       custom_badge_image: settings.custom_badge_1_image, 
+                       custom_badge_image_width: settings.custom_badge_1_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if card_product.metafields.custom.custom_badge_2 == true and settings.custom_badge_2_position == position -%}
+                  {%- if settings.custom_badge_2_enable == "product_cards" or settings.custom_badge_2_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_2_option, 
+                       custom_badge_color_scheme: settings.custom_badge_2_color_scheme, 
+                       custom_badge_text: settings.custom_badge_2_text, 
+                       custom_badge_image: settings.custom_badge_2_image, 
+                       custom_badge_image_width: settings.custom_badge_2_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if card_product.metafields.custom.custom_badge_3 == true and settings.custom_badge_3_position == position -%}
+                  {%- if settings.custom_badge_3_enable == "product_cards" or settings.custom_badge_3_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_3_option, 
+                       custom_badge_color_scheme: settings.custom_badge_3_color_scheme, 
+                       custom_badge_text: settings.custom_badge_3_text, 
+                       custom_badge_image: settings.custom_badge_3_image, 
+                       custom_badge_image_width: settings.custom_badge_3_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- else -%}
+                {%- if card_product.metafields.custom.custom_badge_3 == true and settings.custom_badge_3_position == position -%}
+                  {%- if settings.custom_badge_3_enable == "product_cards" or settings.custom_badge_3_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_3_option, 
+                       custom_badge_color_scheme: settings.custom_badge_3_color_scheme, 
+                       custom_badge_text: settings.custom_badge_3_text, 
+                       custom_badge_image: settings.custom_badge_3_image, 
+                       custom_badge_image_width: settings.custom_badge_3_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if card_product.metafields.custom.custom_badge_2 == true and settings.custom_badge_2_position == position -%}
+                  {%- if settings.custom_badge_2_enable == "product_cards" or settings.custom_badge_2_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_2_option, 
+                       custom_badge_color_scheme: settings.custom_badge_2_color_scheme, 
+                       custom_badge_text: settings.custom_badge_2_text, 
+                       custom_badge_image: settings.custom_badge_2_image, 
+                       custom_badge_image_width: settings.custom_badge_2_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if card_product.metafields.custom.custom_badge_1 == true and settings.custom_badge_1_position == position -%}
+                  {%- if settings.custom_badge_1_enable == "product_cards" or settings.custom_badge_1_enable == "both" -%}
+                    {%- render 'custom-badge-product-card', 
+                       badge_type: "custom",
+                       product: card_product,
+                       section_id: section_id,
+                       custom_badge_option: settings.custom_badge_1_option, 
+                       custom_badge_color_scheme: settings.custom_badge_1_color_scheme, 
+                       custom_badge_text: settings.custom_badge_1_text, 
+                       custom_badge_image: settings.custom_badge_1_image, 
+                       custom_badge_image_width: settings.custom_badge_1_image_width 
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if settings.badge_position == position -%}
+                  {%- render 'custom-badge-product-card', 
+                     badge_type: "standard",
+                     product: card_product,
+                     section_id: section_id
+                  -%}
+                {%- endif -%} 
+              {%- endif -%}
+            </div>
+          {%- endfor -%}
+          
+
+
         </div>
       </div>
-      <div class="card__content">
-        <div class="card__information">
+
+
+      {% if use_card_swatches %} 
+        <div class ="collection-product-card__variants card-swatch--{{ settings.card_style }}">
+          {% assign card_has_swatches = false %}
+          {%- for card_product_option in card_product.options_with_values -%}
+              {% if card_product_option.name == variant_option_name %}  
+                  {% assign card_has_swatches = true %}
+                  {% assign variant_options_images = variant_images_data.value | where: "variant_name", card_product_option.name %}       
+                  {% render 'card-variant-swatch-custom', product: card_product, option: card_product_option, variant_images_data: variant_options_images, lazy_load_all_variants: lazy_load_all_variants %}
+              {% endif %}
+          {%- endfor -%}
+        </div>  
+      {% endif %}
+  
+
+      <div class="card__content {% if use_card_swatches and card_has_swatches %}card-swatch__content{% endif %}">
+        <div class="card__information {% if use_card_swatches and card_has_swatches %}card-swatch__information{% endif %}">
+
           <h3
             class="card__heading{% if card_product.featured_media or settings.card_style == 'standard' %} h5{% endif %}"
             {% if card_product.featured_media or settings.card_style == 'card' %}
@@ -568,6 +762,13 @@
       </div>
     </div>
   </div>
+
+
+  {% if use_card_swatches %} 
+    </span>  
+  {% endif %}
+
+
 {%- else -%}
   {%- liquid
     assign ratio = 1

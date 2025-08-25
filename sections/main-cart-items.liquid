@@ -20,12 +20,90 @@
 {%- endstyle -%}
 
 {%- unless settings.cart_type == 'drawer' -%}
-  <script src="{{ 'cart.js' | asset_url }}" defer="defer"></script>
+
+  {% if settings.enable_cart_simple_upsell %}
+    <script 
+      src="{{ 'cart.js' | asset_url }}" 
+      defer="defer" 
+      data-cart-upsell-variant-id="{{ settings.cart_upsell_variant_id }}" 
+      data-cart-upsell-exclusion-list="{{ settings.cart_simple_upsell_exclusions | escape }}">
+    </script>
+  {% else %}
+    <script src="{{ 'cart.js' | asset_url }}" defer="defer"></script>
+  {% endif %}
+
+  {% if settings.enable_cart_discounts %}
+    <style>
+      :root {
+        --discount-pill-bg: {{ settings.discount_pill_bg_color }};
+        --discount-pill-text: {{ settings.discount_pill_text_color }};
+        --discount-pill-font-size: {{ settings.discount_pill_font_size }}rem;
+    
+        --discount-input-padding-vertical: {{ settings.cart_discount_input_padding_vertical }}rem;
+        --discount-input-font-size: {{ settings.cart_discount_input_font_size }}rem;
+        --discount-input-text-color: {{ settings.cart_discount_input_text_color }};
+        --discount-input-placeholder-color: {{ settings.cart_discount_input_placeholder_color }};
+        --discount-input-bg-color: {{ settings.cart_discount_input_bg_color }};
+        --discount-input-border-color: {{ settings.cart_discount_input_border_color }};
+    
+        --discount-button-font-size: {{ settings.cart_discount_button_font_size }}rem;
+        --discount-button-bg-color: {{ settings.cart_discount_button_bg_color }};
+        --discount-button-text-color: {{ settings.cart_discount_button_text_color }};
+        
+        --cart-discount-note-text-color: {{ settings.cart_discount_note_text_color }};
+        --cart-discount-note-font-size: {{ settings.cart_discount_note_font_size }}rem;
+
+        --cart-discount-error-text-color: {{ settings.cart_discount_error_text_color }};
+        --cart-discount-error-font-size: {{ settings.cart_discount_error_font_size }}rem;
+
+      }
+    </style>
+    <script>
+      window.cartDiscountStrings = {
+        errorNoCode: "{{ settings.cart_discount_error_no_code | escape }}",
+        errorAlreadyApplied: "{{ settings.cart_discount_error_already_applied | escape }}",
+        errorInvalid: "{{ settings.cart_discount_error_invalid | escape }}"
+      };
+    </script>
+    <script src="{{ 'cart-discount-codes-custom.js' | asset_url }}" defer="defer"></script>
+  {% endif %}
+
 {%- endunless -%}
 
 <script src="{{ 'quantity-popover.js' | asset_url }}" defer="defer"></script>
 
-<cart-items class="gradient color-{{ section.settings.color_scheme }} isolate{% if cart == empty %} is-empty{% else %} section-{{ section.id }}-padding{% endif %}">
+{% assign enable_conditional_atc_item = settings.enable_conditional_atc_item %}
+{% assign atc_item_condition_type = settings.atc_item_condition_type %}
+{% assign atc_item_metaobject_handle = settings.atc_item_metaobject_handle %}
+
+{% assign condition_entry = null %}
+{% if atc_item_metaobject_handle != blank %}
+  {% assign condition_entry = shop.metaobjects.conditional_atc_item[atc_item_metaobject_handle] %}
+{% endif %}
+
+{% if condition_entry %}
+  {% assign atc_item_product_list_ids = condition_entry.product_list.value | map: 'id' | join: ',' | default: '' %}
+  {% assign atc_item_use_as_exclusion = condition_entry.use_as_exclusion %}
+  {% assign atc_item_variant_to_add_ids = condition_entry.variant_to_add.value | map: 'id' | join: ',' | default: '' %}
+  {% assign atc_item_threshold_value = condition_entry.threshold_value.value | default: 0 %}
+{% endif %}
+
+<cart-items 
+  class="gradient color-{{ section.settings.color_scheme }} isolate{% if cart == empty %} is-empty{% else %} section-{{ section.id }}-padding{% endif %}"
+
+  data-enable-reordering="{{ settings.enable_reordering }}"
+  data-positioned-variant="{{ settings.positioned_variant_id }}"
+  data-variant-position="{{ settings.variant_position }}" 
+
+  data-enable-conditional-atc-item="{{ enable_conditional_atc_item }}"
+  data-atc-item-condition-type="{{ atc_item_condition_type }}"
+  data-atc-item-metaobject-handle="{{ atc_item_metaobject_handle }}"
+  data-atc-item-product-list="{{ atc_item_product_list_ids | strip }}"
+  data-atc-item-use-as-exclusion="{{ atc_item_use_as_exclusion }}"
+  data-atc-item-variant-to-add="{{ atc_item_variant_to_add_ids | strip }}"
+  data-atc-item-threshold-value="{{ atc_item_threshold_value }}"
+  
+>
   <div class="page-width">
     <div class="title-wrapper-with-link">
       <h1 class="title title--primary">{{ 'sections.cart.title' | t }}</h1>
@@ -33,6 +111,10 @@
         {{- 'general.continue_shopping' | t -}}
       </a>
     </div>
+
+    {%- unless settings.cart_type == 'drawer' -%}
+      {% render 'cart-progress-bar-custom' %}
+    {%- endunless -%}
 
     <div class="cart__warnings">
       <h1 class="cart__empty-text">{{ 'sections.cart.empty' | t }}</h1>
@@ -213,9 +295,47 @@
                         {%- endif -%}
                       </div>
                     </td>
+
+
+                    {%- if settings.use_quantity_rules -%}
+                      {% if item.product.metafields.custom.quantity_rule_type_override == "Product Rules" %}
+                        {% assign quantity_rule_type = "product_rule" %}
+                      {% elsif item.product.metafields.custom.quantity_rule_type_override == "Variant Rules" %}
+                        {% assign quantity_rule_type = "variant_rule" %}
+                      {% elsif settings.qty_rule_type == "product_rule" %}
+                        {% assign quantity_rule_type = "product_rule" %}
+                      {% elsif settings.qty_rule_type == "variant_rule" %}
+                        {% assign quantity_rule_type = "variant_rule" %}
+                      {% endif %}
+                      {% if quantity_rule_type == "product_rule" %}
+                        {% assign quantity_rule = item.product.metafields.custom.quantity_rule.value %}
+                        {% assign total_product_quantity = 0 %}
+                        {% assign global_max = item.product.metafields.custom.quantity_rule.value.max | plus: 0 %}
+                        {% for cart_item in cart.items %}
+                          {% if cart_item.product.id == item.product.id %}
+                            {% assign total_product_quantity = total_product_quantity | plus: cart_item.quantity %}
+                          {% endif %}
+                        {% endfor %}
+                        {% assign item_remaining_qty = global_max | minus: total_product_quantity %}
+                        {% assign max_for_variant = item.quantity | plus: item_remaining_qty %}
+                        {% if max_for_variant > global_max %}
+                          {% assign max_for_variant = global_max %}
+                        {% endif %}
+                       {% elsif quantity_rule_type == "variant_rule" %}
+                         {% assign quantity_rule = item.variant.metafields.custom.quantity_rule.value %}
+                      {% endif %}
+                      {% if quantity_rule == nil %}
+                        {% assign quantity_rule = item.variant.quantity_rule %}
+                      {% endif %}
+                    {% else %}
+                      {% assign quantity_rule = item.variant.quantity_rule %}
+                    {% endif %}
+                    
+
+
                     {%- liquid
                       assign has_qty_rules = false
-                      if item.variant.quantity_rule.increment > 1 or item.variant.quantity_rule.min > 1 or item.variant.quantity_rule.max != null
+                      if quantity_rule.increment > 1 or quantity_rule.min > 1 or quantity_rule.max != null
                         assign has_qty_rules = true
                       endif
 
@@ -258,11 +378,15 @@
                                 {% # theme-check-disable %}
                                 data-cart-quantity="{{ cart | item_count_for_variant: item.variant.id }}"
                                 min="0"
-                                data-min="{{ item.variant.quantity_rule.min }}"
-                                {% if item.variant.quantity_rule.max != null %}
-                                  max="{{ item.variant.quantity_rule.max }}"
+                                data-min="{{ quantity_rule.min }}"
+                                {% if quantity_rule.max != null %}
+                                  {% if quantity_rule_type == "product_rule"%}
+                                    max="{{ max_for_variant }}"
+                                  {% else %}
+                                    max="{{ quantity_rule.max }}"
+                                  {% endif %}                                  
                                 {% endif %}
-                                step="{{ item.variant.quantity_rule.increment }}"
+                                step="{{ quantity_rule.increment }}"
                                 {% # theme-check-enable %}
                                 aria-label="{{ 'products.product.quantity.input_label' | t: product: item.product.title | escape }}"
                                 id="Quantity-{{ item.index | plus: 1 }}"
@@ -281,6 +405,9 @@
                           <cart-remove-button
                             id="Remove-{{ item.index | plus: 1 }}"
                             data-index="{{ item.index | plus: 1 }}"
+
+                            data-variant-id="{{ item.variant.id }}"
+
                           >
                             <a
                               href="{{ item.url_to_remove }}"
@@ -321,27 +448,27 @@
                               </span>
                             {%- endif -%}
                             <div class="quantity__rules caption">
-                              {%- if item.variant.quantity_rule.increment > 1 -%}
+                              {%- if quantity_rule.increment > 1 -%}
                                 <span class="divider">
                                   {{-
                                     'products.product.quantity.multiples_of'
-                                    | t: quantity: item.variant.quantity_rule.increment
+                                    | t: quantity: quantity_rule.increment
                                   -}}
                                 </span>
                               {%- endif -%}
-                              {%- if item.variant.quantity_rule.min > 1 -%}
+                              {%- if quantity_rule.min > 1 -%}
                                 <span class="divider">
                                   {{-
                                     'products.product.quantity.min_of'
-                                    | t: quantity: item.variant.quantity_rule.min
+                                    | t: quantity: quantity_rule.min
                                   -}}
                                 </span>
                               {%- endif -%}
-                              {%- if item.variant.quantity_rule.max != null -%}
+                              {%- if quantity_rule.max != null -%}
                                 <span class="divider">
                                   {{-
                                     'products.product.quantity.max_of'
-                                    | t: quantity: item.variant.quantity_rule.max
+                                    | t: quantity: quantity_rule.max
                                   -}}
                                 </span>
                               {%- endif -%}
@@ -359,7 +486,7 @@
                               <volume-pricing class="parent-display">
                                 <ul class="list-unstyled">
                                   <li>
-                                    <span>{{ item.variant.quantity_rule.min }}+</span>
+                                    <span>{{ quantity_rule.min }}+</span>
                                     {%- assign price = item.variant.price | money_with_currency -%}
                                     <span> {{ 'sections.quick_order_list.each' | t: money: price }}</span>
                                   </li>

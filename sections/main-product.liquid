@@ -25,6 +25,9 @@
     {{ 'component-volume-pricing.css' | asset_url | stylesheet_tag }}
   {%- endif -%}
 
+  {{ 'component-product-media-badges.css' | asset_url | stylesheet_tag }}
+
+  
   {%- style -%}
     .section-{{ section.id }}-padding {
       padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
@@ -37,6 +40,17 @@
         padding-bottom: {{ section.settings.padding_bottom }}px;
       }
     }
+
+    .product__badge {
+      width: {{ settings.product_media_badge_width_ratio }}%;
+    }
+  
+    @media screen and (max-width: 749px) {
+      .product__badge {
+        width: {{ settings.product_media_badge_width_ratio }}%;
+      }
+    }
+
   {%- endstyle -%}
 
   <script src="{{ 'product-info.js' | asset_url }}" defer="defer"></script>
@@ -52,6 +66,24 @@
   {%- if request.design_mode -%}
     <script src="{{ 'theme-editor.js' | asset_url }}" defer="defer"></script>
   {%- endif -%}
+
+
+  {%- assign has_custom_input = false -%}
+  {%- for block in section.blocks -%}
+    {%- if block.type == 'custom_text_input' or block.type == 'custom_checkbox_input' or block.type == 'custom_options_picker' -%}
+      {%- assign has_custom_input = true -%}
+      {%- break -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if has_custom_input -%}
+    <script src="{{ 'product-options-custom.js' | asset_url }}" defer="defer"></script>
+    {{ 'product-options-custom.css' | asset_url | stylesheet_tag }}
+    {{ 'component-product-variant-swatch-custom.css' | asset_url | stylesheet_tag }}
+    {% if product.has_only_default_variant %}
+      {{ 'component-product-variant-picker.css' | asset_url | stylesheet_tag }}
+    {% endif %}
+  {%- endif -%}  
+
 
   {%- assign first_3d_model = product.media | where: 'media_type', 'model' | first -%}
   {%- if first_3d_model -%}
@@ -96,6 +128,17 @@
                 >
                   {{- block.settings.text -}}
                 </p>
+
+              {%- when 'text_with_color' -%}
+                <p
+                  class="product__text inline-richtext{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}"
+                  style="color: {{ block.settings.text_color }}"
+                  {{ block.shopify_attributes }}
+                >
+                  {{- block.settings.text -}}
+                </p>
+
+
               {%- when 'title' -%}
                 <div class="product__title" {{ block.shopify_attributes }}>
                   <h1>{{ product.title | escape }}</h1>
@@ -141,62 +184,117 @@
                   {%- endform -%}
                 </div>
               {%- when 'inventory' -%}
-                <p
-                  class="product__inventory{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.inventory_management != 'shopify' %} visibility-hidden{% endif %}"
-                  {{ block.shopify_attributes }}
-                  id="Inventory-{{ section.id }}"
-                  role="status"
-                >
-                  {%- if product.selected_or_first_available_variant.inventory_management == 'shopify' -%}
-                    {%- if product.selected_or_first_available_variant.inventory_quantity > 0 -%}
-                      {%- if product.selected_or_first_available_variant.inventory_quantity
-                          <= block.settings.inventory_threshold
-                      -%}
-                        <span class="svg-wrapper" style="color: rgb(238, 148, 65)">
-                          {{- 'icon-inventory-status.svg' | inline_asset_content -}}
-                        </span>
-                        {%- if block.settings.show_inventory_quantity -%}
-                          {{-
-                            'products.product.inventory_low_stock_show_count'
-                            | t: quantity: product.selected_or_first_available_variant.inventory_quantity
-                          -}}
+
+                {% if block.settings.enable_custom_options %}
+                  {% render 'inventory-status-custom', 
+                    product: product, 
+                    section: section,
+                    block: block
+                  %}
+                {% else %}
+                  <p
+                    class="product__inventory{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.inventory_management != 'shopify' %} visibility-hidden{% endif %}"
+                    {{ block.shopify_attributes }}
+                    id="Inventory-{{ section.id }}"
+                    role="status"
+                  >
+                    {%- if product.selected_or_first_available_variant.inventory_management == 'shopify' -%}
+                      {%- if product.selected_or_first_available_variant.inventory_quantity > 0 -%}
+                        {%- if product.selected_or_first_available_variant.inventory_quantity
+                            <= block.settings.inventory_threshold
+                        -%}
+                          <span class="svg-wrapper" style="color: rgb(238, 148, 65)">
+                            {{- 'icon-inventory-status.svg' | inline_asset_content -}}
+                          </span>
+                          {%- if block.settings.show_inventory_quantity -%}
+                            {{-
+                              'products.product.inventory_low_stock_show_count'
+                              | t: quantity: product.selected_or_first_available_variant.inventory_quantity
+                            -}}
+                          {%- else -%}
+                            {{- 'products.product.inventory_low_stock' | t -}}
+                          {%- endif -%}
                         {%- else -%}
-                          {{- 'products.product.inventory_low_stock' | t -}}
+                          <span class="svg-wrapper" style="color: rgb(62, 214, 96)">
+                            {{- 'icon-inventory-status.svg' | inline_asset_content -}}
+                          </span>
+                          {%- if block.settings.show_inventory_quantity -%}
+                            {{-
+                              'products.product.inventory_in_stock_show_count'
+                              | t: quantity: product.selected_or_first_available_variant.inventory_quantity
+                            -}}
+                          {%- else -%}
+                            {{- 'products.product.inventory_in_stock' | t -}}
+                          {%- endif -%}
                         {%- endif -%}
                       {%- else -%}
-                        <span class="svg-wrapper" style="color: rgb(62, 214, 96)">
-                          {{- 'icon-inventory-status.svg' | inline_asset_content -}}
-                        </span>
-                        {%- if block.settings.show_inventory_quantity -%}
-                          {{-
-                            'products.product.inventory_in_stock_show_count'
-                            | t: quantity: product.selected_or_first_available_variant.inventory_quantity
-                          -}}
+                        {%- if product.selected_or_first_available_variant.inventory_policy == 'continue' -%}
+                          <span class="svg-wrapper" style="color: rgb(62, 214, 96)">
+                            {{- 'icon-inventory-status.svg' | inline_asset_content -}}
+                          </span>
+                          {{- 'products.product.inventory_out_of_stock_continue_selling' | t -}}
                         {%- else -%}
-                          {{- 'products.product.inventory_in_stock' | t -}}
+                          <span class="svg-wrapper" style="color: rgb(200, 200, 200)">
+                            {{- 'icon-inventory-status.svg' | inline_asset_content -}}
+                          </span>
+                          {{- 'products.product.inventory_out_of_stock' | t -}}
                         {%- endif -%}
-                      {%- endif -%}
-                    {%- else -%}
-                      {%- if product.selected_or_first_available_variant.inventory_policy == 'continue' -%}
-                        <span class="svg-wrapper" style="color: rgb(62, 214, 96)">
-                          {{- 'icon-inventory-status.svg' | inline_asset_content -}}
-                        </span>
-                        {{- 'products.product.inventory_out_of_stock_continue_selling' | t -}}
-                      {%- else -%}
-                        <span class="svg-wrapper" style="color: rgb(200, 200, 200)">
-                          {{- 'icon-inventory-status.svg' | inline_asset_content -}}
-                        </span>
-                        {{- 'products.product.inventory_out_of_stock' | t -}}
                       {%- endif -%}
                     {%- endif -%}
-                  {%- endif -%}
-                </p>
+                  </p>
+                {% endif %}
+
+
               {%- when 'description' -%}
                 {%- if product.description != blank -%}
                   <div class="product__description rte quick-add-hidden" {{ block.shopify_attributes }}>
                     {{ product.description }}
                   </div>
                 {%- endif -%}
+
+
+
+              {%- when 'variant_description' -%}
+                <div class="product__description variant__description rte quick-add-hidden" {{ block.shopify_attributes }}>
+                  {% assign namespace = block.settings.variant_description_namespace %}
+                  {% assign key = block.settings.variant_description_key %}
+                  {% if namespace != blank and key != blank %}
+                    {% assign variant_description_metafield = product.selected_or_first_available_variant.metafields[namespace][key] %}
+                    {% if variant_description_metafield.type == 'rich_text_field' %}
+                      {% assign variant_description_text = variant_description_metafield | metafield_tag %}
+                    {% elsif variant_description_metafield.type == 'page_reference' %}
+                      {% assign variant_description_page_handle = variant_description_metafield.value.handle %}
+                      {% assign variant_description_page = pages[variant_description_page_handle] %}
+                      {% if variant_description_page %}
+                        {% assign variant_description_text = variant_description_page.content %}
+                      {% endif %}
+                    {% endif %}
+                  {% endif %}
+                  <div class="variant-description__content">
+                    {%- if variant_description_text != blank -%}
+                      {{ variant_description_text }}
+                    {% else %}
+                      {% case block.settings.default_description_type %}
+                        {% when 'product_description' %}
+                          {%- if product.description != blank -%}
+                            {{ product.description }}
+                          {%- endif -%}
+                        {% when 'richtext_description' %}
+                          {%- if block.settings.richtext_description != blank -%}
+                            {{ block.settings.richtext_description }}
+                          {%- endif -%}
+                        {% when 'page_description' %}
+                          {%- if block.settings.page_description != blank -%}
+                            {{ pages[block.settings.page_description].content }}
+                          {%- endif -%}
+                        {% when 'none' %}
+                          <!-- Intentionally left empty -->
+                      {% endcase %}
+                    {% endif %}
+                  </div>
+                </div>  
+              
+
               {%- when 'sku' -%}
                 <p
                   class="product__sku{% if block.settings.text_style == 'uppercase' %} caption-with-letter-spacing{% elsif block.settings.text_style == 'subtitle' %} subtitle{% endif %}{% if product.selected_or_first_available_variant.sku.size == 0 %} visibility-hidden{% endif %}"
@@ -233,12 +331,49 @@
                   class="product-form__input product-form__quantity{% if settings.inputs_shadow_vertical_offset != 0 and settings.inputs_shadow_vertical_offset < 0 %} product-form__quantity-top{% endif %}"
                   {{ block.shopify_attributes }}
                 >
-                  {% comment %} TODO: enable theme-check once `item_count_for_variant` is accepted as valid filter {% endcomment %}
-                  {% # theme-check-disable %}
-                  {%- assign cart_qty = cart
-                    | item_count_for_variant: product.selected_or_first_available_variant.id
-                  -%}
-                  {% # theme-check-enable %}
+
+
+                  {% if settings.use_quantity_rules %}
+                    {% if product.metafields.custom.quantity_rule_type_override == "Product Rules" %}
+                      {% assign quantity_rule_type = "product_rule" %}
+                    {% elsif product.metafields.custom.quantity_rule_type_override == "Variant Rules" %}
+                      {% assign quantity_rule_type = "variant_rule" %}
+                    {% elsif settings.qty_rule_type == "product_rule" %}
+                      {% assign quantity_rule_type = "product_rule" %}
+                    {% elsif settings.qty_rule_type == "variant_rule" %}
+                      {% assign quantity_rule_type = "variant_rule" %}
+                    {% endif %}
+                   {% if quantity_rule_type == "product_rule" %}
+                     {% assign quantity_rule = product.metafields.custom.quantity_rule.value %}
+                   {% elsif quantity_rule_type == "variant_rule" %}
+                     {% assign quantity_rule = product.selected_or_first_available_variant.metafields.custom.quantity_rule.value %}
+                   {% endif %}
+                    {% if quantity_rule == nil %}
+                      {% assign quantity_rule = product.selected_or_first_available_variant.quantity_rule %}
+                    {% endif %}
+                  {% else %}
+                    {% assign quantity_rule = product.selected_or_first_available_variant.quantity_rule %}
+                  {% endif %}
+                  {% if settings.use_quantity_rules and quantity_rule_type == "product_rule" %}
+                    {% assign cart_qty = 0 %}
+                    {% for item in cart.items %}
+                      {% if item.product.id == product.id %}
+                        {% assign cart_qty = cart_qty | plus: item.quantity %}
+                      {% endif %}
+                    {% endfor %}
+                  {% else %}
+                  
+                  
+                    {% comment %} TODO: enable theme-check once `item_count_for_variant` is accepted as valid filter {% endcomment %}
+                    {% # theme-check-disable %}
+                    {%- assign cart_qty = cart
+                      | item_count_for_variant: product.selected_or_first_available_variant.id
+                    -%}
+                    {% # theme-check-enable %}
+
+
+                  {% endif %}
+
                   <label class="quantity__label form__label" for="Quantity-{{ section.id }}">
                     {{ 'products.product.quantity.label' | t }}
                     <span class="quantity__rules-cart{% if cart_qty == 0 %} hidden{% endif %}">
@@ -266,14 +401,14 @@
                         name="quantity"
                         id="Quantity-{{ section.id }}"
                         data-cart-quantity="{{ cart_qty }}"
-                        data-min="{{ product.selected_or_first_available_variant.quantity_rule.min }}"
-                        min="{{ product.selected_or_first_available_variant.quantity_rule.min }}"
-                        {% if product.selected_or_first_available_variant.quantity_rule.max != null %}
-                          data-max="{{ product.selected_or_first_available_variant.quantity_rule.max }}"
-                          max="{{ product.selected_or_first_available_variant.quantity_rule.max }}"
+                        data-min="{{ quantity_rule.min }}"
+                        min="{{ quantity_rule.min }}"
+                        {% if quantity_rule.max != null %}
+                          data-max="{{ quantity_rule.max }}"
+                          max="{{ quantity_rule.max }}"
                         {% endif %}
-                        step="{{ product.selected_or_first_available_variant.quantity_rule.increment }}"
-                        value="{{ product.selected_or_first_available_variant.quantity_rule.min }}"
+                        step="{{ quantity_rule.increment }}"
+                        value="{{ quantity_rule.min }}"
                         form="{{ product_form_id }}"
                       >
                       <button class="quantity__button" name="plus" type="button">
@@ -287,9 +422,9 @@
                     </quantity-input>
                     {%- liquid
                       assign volume_pricing_array = product.selected_or_first_available_variant.quantity_price_breaks | sort: 'quantity' | reverse
-                      assign current_qty_for_volume_pricing = cart_qty | plus: product.selected_or_first_available_variant.quantity_rule.min
+                      assign current_qty_for_volume_pricing = cart_qty | plus: quantity_rule.min
                       if cart_qty > 0
-                        assign current_qty_for_volume_pricing = cart_qty | plus: product.selected_or_first_available_variant.quantity_rule.increment
+                        assign current_qty_for_volume_pricing = cart_qty | plus: quantity_rule.increment
                       endif
                     -%}
                     {%- if product.quantity_price_breaks_configured? -%}
@@ -371,27 +506,27 @@
                     {%- endif -%}
                   </div>
                   <div class="quantity__rules caption" id="Quantity-Rules-{{ section.id }}">
-                    {%- if product.selected_or_first_available_variant.quantity_rule.increment > 1 -%}
+                    {%- if quantity_rule.increment > 1 -%}
                       <span class="divider">
                         {{-
                           'products.product.quantity.multiples_of'
-                          | t: quantity: product.selected_or_first_available_variant.quantity_rule.increment
+                          | t: quantity: quantity_rule.increment
                         -}}
                       </span>
                     {%- endif -%}
-                    {%- if product.selected_or_first_available_variant.quantity_rule.min > 1 -%}
+                    {%- if quantity_rule.min > 1 -%}
                       <span class="divider">
                         {{-
                           'products.product.quantity.minimum_of'
-                          | t: quantity: product.selected_or_first_available_variant.quantity_rule.min
+                          | t: quantity: quantity_rule.min
                         -}}
                       </span>
                     {%- endif -%}
-                    {%- if product.selected_or_first_available_variant.quantity_rule.max != null -%}
+                    {%- if quantity_rule.max != null -%}
                       <span class="divider">
                         {{-
                           'products.product.quantity.maximum_of'
-                          | t: quantity: product.selected_or_first_available_variant.quantity_rule.max
+                          | t: quantity: quantity_rule.max
                         -}}
                       </span>
                     {%- endif -%}
@@ -402,7 +537,7 @@
                         <span class="caption-large">{{ 'products.product.volume_pricing.title' | t }}</span>
                         <ul class="list-unstyled">
                           <li>
-                            <span>{{ product.selected_or_first_available_variant.quantity_rule.min }}+</span>
+                            <span>{{ quantity_rule.min }}+</span>
                             {%- assign price = product.selected_or_first_available_variant.price
                               | money_with_currency
                             -%}
@@ -440,6 +575,12 @@
                     </volume-pricing>
                   {%- endif -%}
                 </div>
+
+
+              {%- when 'tiered_quantity_selector' -%}
+                {% render 'tiered-quantity-selector-custom', block: block, section: section %}          
+
+
               {%- when 'popup' -%}
                 <modal-opener
                   class="product-popup-modal__opener quick-add-hidden"
@@ -463,6 +604,23 @@
 
               {%- when 'variant_picker' -%}
                 {% render 'product-variant-picker', product: product, block: block, product_form_id: product_form_id %}
+                {% assign variant_picker_block = block %}
+
+
+              {%- when 'product_grouping_picker' -%}   
+                {% render 'product-grouping-picker-custom', product: product, block: block %}              
+
+              {%- when 'custom_text_input' -%}
+                {% render 'product-options-custom', product: product, block: block %}
+              {%- when 'custom_checkbox_input' -%}
+                {% render 'product-options-custom', product: product, block: block %}
+              {%- when 'custom_options_picker' -%}   
+                {% render 'product-options-custom', product: product, block: block %}              
+              {% when 'file_upload' %}
+                {% render 'file-upload-custom', product: product, block: block %}
+
+                
+
               {%- when 'buy_buttons' -%}
                 {%- render 'buy-buttons',
                   block: block,
@@ -512,7 +670,7 @@
               {%- when 'complementary' -%}
                 <product-recommendations
                   class="complementary-products quick-add-hidden{% if block.settings.make_collapsible_row %} is-accordion{% endif %}{% if block.settings.enable_quick_add %} complementary-products-contains-quick-add{% endif %}"
-                  data-url="{{ routes.product_recommendations_url }}?limit={{ block.settings.product_list_limit }}&intent=complementary"
+                  data-url="{{ routes.product_recommendations_url }}?limit={{ block.settings.product_list_limit }}{% unless block.settings.use_related_products %}&intent=complementary{% endunless %}"
                   data-section-id="{{ section.id }}"
                   data-product-id="{{ product.id }}"
                 >
@@ -660,6 +818,28 @@
                 </product-recommendations>
               {%- when 'icon-with-text' -%}
                 {% render 'icon-with-text', block: block %}
+
+
+              {%- when 'icon-with-text-custom' -%}
+                {% render 'icon-with-text-custom',
+                  block_or_section_id: block.id,
+                  icon_source: block.settings.icon_source,
+                  metaobject_entry_name: block.settings.metaobject_entry_name,
+                  layout: block.settings.layout,
+                  icons_per_line: block.settings.icons_per_line,
+                  num_columns: block.settings.num_columns,
+                  icon_size: block.settings.icon_size,
+                  heading_size: block.settings.heading_size,
+                  icons_horiz_padding_left: block.settings.icons_horiz_padding_left,
+                  icons_horiz_padding_right: block.settings.icons_horiz_padding_right
+                %}
+            
+              {% when 'story_videos' %}
+                {% render 'story-videos-custom', product: product, block: block %} 
+                {% assign story_videos_block = block %}              
+
+
+
             {%- endcase -%}
           {%- endfor -%}
           <a href="{{ product.url }}" class="link product__view-details animate-arrow">
@@ -718,11 +898,17 @@
       endif
     -%}
 
+
+    {% render 'sticky-atc-custom', block: variant_picker_block, product: product, product_form_id: product_form_id, section_id: section.id %}
+
+
     <script type="application/ld+json">
       {{ product | structured_data }}
     </script>
   </div>
 </product-info>
+
+{% render 'story-videos-overlay-custom', block: story_videos_block %}
 
 {% schema %}
 {
@@ -765,6 +951,47 @@
         }
       ]
     },
+
+    {
+      "type": "text_with_color",
+      "name": "Text with Color",
+      "settings": [
+        {
+          "type": "inline_richtext",
+          "id": "text",
+          "default": "t:sections.main-product.blocks.text.settings.text.default",
+          "label": "t:sections.main-product.blocks.text.settings.text.label"
+        },
+        {
+          "type": "select",
+          "id": "text_style",
+          "options": [
+            {
+              "value": "body",
+              "label": "t:sections.main-product.blocks.text.settings.text_style.options__1.label"
+            },
+            {
+              "value": "subtitle",
+              "label": "t:sections.main-product.blocks.text.settings.text_style.options__2.label"
+            },
+            {
+              "value": "uppercase",
+              "label": "t:sections.main-product.blocks.text.settings.text_style.options__3.label"
+            }
+          ],
+          "default": "body",
+          "label": "t:sections.main-product.blocks.text.settings.text_style.label"
+        },
+        {
+          "type": "color",
+          "id": "text_color",
+          "default": "#D71A28",
+          "label": "Text color"
+        }
+      ]
+    },
+
+
     {
       "type": "title",
       "name": "t:sections.main-product.blocks.title.name",
@@ -841,7 +1068,101 @@
           "id": "show_inventory_quantity",
           "label": "t:sections.main-product.blocks.inventory.settings.show_inventory_quantity.label",
           "default": true
+        },
+
+        {
+          "type": "header",
+          "content": "Custom Inventory Status Options"
+        },
+        {
+          "type": "checkbox",
+          "id": "enable_custom_options",
+          "label": "Enable Custom Options",
+          "default": false
+        },
+        {
+          "type": "checkbox",
+          "id": "hide_in_stock",
+          "label": "Hide In Stock Status",
+          "default": false
+        },
+        {
+          "type": "image_picker",
+          "id": "in_stock_icon",
+          "label": "In Stock Icon"
+        },
+        {
+          "type": "checkbox",
+          "id": "hide_low_stock",
+          "label": "Hide Low Stock Status",
+          "default": false
+        },
+        {
+          "type": "image_picker",
+          "id": "low_stock_icon",
+          "label": "Low Stock Icon"
+        },
+        {
+          "type": "checkbox",
+          "id": "hide_out_of_stock",
+          "label": "Hide Out Of Stock Status",
+          "default": false
+        },
+        {
+          "type": "image_picker",
+          "id": "out_of_stock_icon",
+          "label": "Out Of Stock Icon"
+        },
+        {
+          "type": "checkbox",
+          "id": "show_back_in_stock_date",
+          "label": "Show Back In Stock Date",
+          "default": false
+        },
+        {
+          "type": "text",
+          "id": "back_in_stock_text",
+          "label": "Back in Stock Text",
+          "default": "Expected back in stock on [back_in_stock_date].",
+          "info": "Use [back_in_stock_date] where you want the date to appear."
+        },
+        {
+          "type": "select",
+          "id": "back_in_stock_date_format",
+          "label": "Back In Stock Date Format",
+          "options": [
+            {
+              "value": "%Y-%m-%d",
+              "label": "2025-03-14"
+            },
+            {
+              "value": "%d/%m/%Y",
+              "label": "14/03/2025"
+            },
+            {
+              "value": "%m/%d/%Y",
+              "label": "03/14/2025"
+            },
+            {
+              "value": "%B %d, %Y",
+              "label": "March 14, 2025"
+            },
+            {
+              "value": "%d-%m-%Y",
+              "label": "14-03-2025"
+            },
+            {
+              "value": "%Y-%m",
+              "label": "2025-03"
+            },
+            {
+              "value": "%d/%m/%y",
+              "label": "14/03/25"
+            }
+          ],
+          "default": "%Y-%m-%d"
         }
+
       ]
     },
     {
@@ -849,6 +1170,317 @@
       "name": "t:sections.main-product.blocks.quantity_selector.name",
       "limit": 1
     },
+
+
+    {
+      "type": "tiered_quantity_selector",
+      "name": "Tiered Quantity Selector",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "paragraph",
+          "content": "This block is used for the frontend display of the tiered quantity selector. For actual backend discounting, you must also create matching discount codes."
+        },
+        {
+          "type": "header",
+          "content": "Option 1 Settings"
+        },
+        {
+          "type": "text",
+          "id": "option_1_label",
+          "label": "Option 1 Label",
+          "default": "1 Pack"
+        },
+        {
+          "type": "number",
+          "id": "option_1_quantity",
+          "label": "Option 1 Quantity",
+          "default": 1
+        },
+        {
+          "type": "range",
+          "id": "option_1_discount_percentage",
+          "label": "Option 1 Discount Percentage",
+          "default": 0,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "checkbox",
+          "id": "option_1_badge_enable",
+          "label": "Enable Badge for Option 1",
+          "default": false
+        },
+        {
+          "type": "text",
+          "id": "option_1_badge_text",
+          "label": "Option 1 Badge Text",
+          "default": "Most Popular"
+        },
+    
+        {
+          "type": "header",
+          "content": "Option 2 Settings"
+        },
+        {
+          "type": "text",
+          "id": "option_2_label",
+          "label": "Option 2 Label",
+          "default": "3 Pack"
+        },
+        {
+          "type": "number",
+          "id": "option_2_quantity",
+          "label": "Option 2 Quantity",
+          "default": 3
+        },
+        {
+          "type": "range",
+          "id": "option_2_discount_percentage",
+          "label": "Option 2 Discount Percentage",
+          "default": 10,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "checkbox",
+          "id": "option_2_badge_enable",
+          "label": "Enable Badge for Option 2",
+          "default": true
+        },
+        {
+          "type": "text",
+          "id": "option_2_badge_text",
+          "label": "Option 2 Badge Text",
+          "default": "Most Popular"
+        },
+    
+        {
+          "type": "header",
+          "content": "Option 3 Settings"
+        },
+        {
+          "type": "text",
+          "id": "option_3_label",
+          "label": "Option 3 Label",
+          "default": "5 Pack"
+        },
+        {
+          "type": "number",
+          "id": "option_3_quantity",
+          "label": "Option 3 Quantity",
+          "default": 5
+        },
+        {
+          "type": "range",
+          "id": "option_3_discount_percentage",
+          "label": "Option 3 Discount Percentage",
+          "default": 20,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "checkbox",
+          "id": "option_3_badge_enable",
+          "label": "Enable Badge for Option 3",
+          "default": false
+        },
+        {
+          "type": "text",
+          "id": "option_3_badge_text",
+          "label": "Option 3 Badge Text",
+          "default": "Most Popular"
+        },
+    
+        {
+          "type": "header",
+          "content": "General Settings"
+        },
+        {
+          "type": "checkbox",
+          "id": "show_quantity_label",
+          "label": "Show Quantity Selector Label",
+          "default": true
+        },
+        {
+          "type": "text",
+          "id": "quantity_label_text",
+          "label": "Quantity Selector Label Text",
+          "default": "Select Quantity"
+        },        
+        {
+          "type": "text",
+          "id": "per_unit_label",
+          "label": "Per Unit Label",
+          "default": "unit"
+        },
+        {
+          "type": "checkbox",
+          "id": "show_strikethrough",
+          "label": "Show Strikethrough Pricing",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "show_total_pricing",
+          "label": "Show Total Pricing",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "show_per_unit",
+          "label": "Show Per Unit Pricing",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "show_savings_labels",
+          "label": "Show Savings Labels (All)",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "show_zero_percent_savings",
+          "label": "Show 0% Savings Label",
+          "default": true
+        },
+        {
+          "type": "text",
+          "id": "save_label_text",
+          "label": "Save % Text Label",
+          "default": "Save"
+        },
+        {
+          "type": "header",
+          "content": "Formatting Settings"
+        },
+        {
+          "type": "range",
+          "id": "border_radius",
+          "label": "Border Radius",
+          "default": 0.5,
+          "min": 0,
+          "max": 2,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "range",
+          "id": "option_bottom_spacing",
+          "label": "Option Bottom Spacing",
+          "default": 2.5,
+          "min": 1,
+          "max": 5,
+          "step": 0.1,
+          "unit": "rem"
+        },        
+        {
+          "type": "range",
+          "id": "label_font_size",
+          "label": "Label Font Size",
+          "default": 1.7,
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "range",
+          "id": "compare_price_font_size",
+          "label": "Compare Price Font Size",
+          "default": 1.3,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "range",
+          "id": "final_price_font_size",
+          "label": "Final Price Font Size",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "range",
+          "id": "per_unit_font_size",
+          "label": "Per Unit Price Font Size",
+          "default": 1.0,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "color",
+          "id": "text_color_unselected",
+          "label": "Button Text Color (Unselected)",
+          "default": "#121212"
+        },
+        {
+          "type": "color",
+          "id": "text_color_selected",
+          "label": "Selected Button Text Color",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "color",
+          "id": "selected_button_bg_color",
+          "label": "Selected Button Background Color",
+          "default": "#121212"
+        },
+        {
+          "type": "color",
+          "id": "savings_text_color",
+          "label": "Savings Label Text Color",
+          "default": "#ffffff"
+        },
+        {
+          "type": "range",
+          "id": "savings_label_font_size",
+          "label": "Savings Label Font Size",
+          "default": 1.1,
+          "min": 0.5,
+          "max": 1.5,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "color",
+          "id": "savings_bg_color",
+          "label": "Savings Label Background Color",
+          "default": "#334FB4"
+        },
+        {
+          "type": "color",
+          "id": "badge_bg_color",
+          "label": "Badge Background Color",
+          "default": "#e33e3e"
+        },
+        {
+          "type": "range",
+          "id": "badge_font_size",
+          "label": "Badge Font Size",
+          "default": 1.0,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1,
+          "unit": "rem"
+        },
+        {
+          "type": "color",
+          "id": "badge_font_color",
+          "label": "Badge Font Color",
+          "default": "#ffffff"
+        }
+      ]
+    },
+
+
+
     {
       "type": "variant_picker",
       "name": "t:sections.main-product.blocks.variant_picker.name",
@@ -890,9 +1522,494 @@
             }
           ],
           "default": "circle"
+        },
+
+
+        {
+          "type": "header",
+          "content": "Custom Swatch"
+        },
+        {
+          "id": "swatch_shape_custom",
+          "label": "Swatch (custom)",
+          "type": "select",
+          "info": "Variant picker style must be Pills to use the custom swatches", 
+          "options": [
+            {
+              "value": "circle",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__1.label"
+            },
+            {
+              "value": "square",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__2.label"
+            },
+            {
+              "value": "aspect_ratio",
+              "label": "Custom Aspect Ratio"
+            },
+            {
+              "value": "none",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__3.label"
+            }
+          ],
+          "default": "none"
+        },
+        {
+          "type": "text",
+          "id": "variant_swatch_metaobject",
+          "label": "Default Variant Swatch Map Metaobject",
+          "default": "variant-swatch-mapping",
+          "info": "Can be overridden with product metafield"
+        },
+        {
+          "type": "range",
+          "id": "swatch_size",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Size",
+          "default": 40
+        },
+        {
+          "type": "range",
+          "id": "custom_swatch_width",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Width",
+          "info": "Activated when swatch shape is set to Custom Aspect Ratio",
+          "default": 40
         }
       ]
     },
+
+
+    {
+      "type": "product_grouping_picker",
+      "name": "Product Grouping Picker",
+      "limit": 3,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Product Grouping Picker",
+          "label": "Product Grouping Picker Option"
+        },        
+        {
+          "type": "select",
+          "id": "picker_type",
+          "options": [
+            {
+              "value": "dropdown",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.options__1.label"
+            },
+            {
+              "value": "button",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.options__2.label"
+            }
+          ],
+          "default": "button",
+          "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.label"
+        },
+        {
+          "type": "text",
+          "id": "grouping_label",
+          "default": "Grouping 1",
+          "label": "Product Grouping Label"
+        },
+        {
+          "type": "text",
+          "id": "option_type_metafield_key",
+          "label": "Option Metafield Key",
+          "info": "Used for the grouping option",
+          "default": "product_grouping_option_1"
+        },
+        {
+          "type": "text",
+          "id": "option_value_metafield_key",
+          "label": "Option Value Metafield Key",
+          "info": "Used for the grouping option value text",
+          "default": "product_grouping_option_1_value"
+        },
+        {
+          "type": "header",
+          "content": "Custom Swatch"
+        },
+        {
+          "id": "combined_listing_swatch_shape_custom",
+          "label": "Swatch (custom)",
+          "type": "select",
+          "info": "Variant picker style must be Pills to use the custom swatches", 
+          "options": [
+            {
+              "value": "circle",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__1.label"
+            },
+            {
+              "value": "square",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__2.label"
+            },
+            {
+              "value": "aspect_ratio",
+              "label": "Custom Aspect Ratio"
+            },
+            {
+              "value": "none",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__3.label"
+            }
+          ],
+          "default": "none"
+        },
+        {
+          "type": "text",
+          "id": "combined_listing_variant_swatch_metaobject",
+          "label": "Default Variant Swatch Map Metaobject",
+          "default": "variant-swatch-mapping",
+          "info": "Can be overridden with product metafield"
+        },
+        {
+          "type": "range",
+          "id": "combined_listing_swatch_size",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Size",
+          "default": 40
+        },
+        {
+          "type": "range",
+          "id": "combined_listing_custom_swatch_width",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Width",
+          "info": "Activated when swatch shape is set to Custom Aspect Ratio",
+          "default": 40
+        }
+      ]
+    },
+    {
+      "type": "custom_text_input",
+      "name": "Custom Text Input",
+      "limit": 3,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Custom Text Input",
+          "label": "Block Label"
+        }, 
+        {
+          "type": "text",
+          "id": "property_name",
+          "label": "Property Name",
+          "default": "Custom_Text"
+        },
+        {
+          "type": "text",
+          "id": "label",
+          "label": "Input Label",
+          "default": "Custom Text"
+        },
+        {
+          "type": "text",
+          "id": "placeholder",
+          "label": "Placeholder Text",
+          "default": "Enter your custom text"
+        }
+      ]
+    },
+    {
+      "type": "custom_checkbox_input",
+      "name": "Custom Checkbox Input",
+      "limit": 3,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Custom Checkbox Input",
+          "label": "Block Label"
+        },
+        {
+          "type": "text",
+          "id": "property_name",
+          "label": "Property Name",
+          "default": "Custom_Checkbox"
+        },
+        {
+          "type": "text",
+          "id": "label",
+          "label": "Input Label",
+          "default": "Custom Text"
+        },
+        {
+          "type": "checkbox",
+          "id": "default_checked",
+          "label": "Default Checked",
+          "default": false
+        },
+        {
+          "type": "color",
+          "id": "toggle_color",
+          "label": "Toggle Color",
+          "default": "#4caf50"
+        },
+        {
+          "type": "select",
+          "id": "checkbox_style",
+          "label": "Checkbox Style",
+          "options": [
+            {
+              "value": "toggle",
+              "label": "Toggle"
+            },
+            {
+              "value": "checkbox",
+              "label": "Checkbox"
+            }
+          ],
+          "default": "toggle"
+        },
+        {
+          "type": "range",
+          "id": "font_size",
+          "min": 10,
+          "max": 20,
+          "step": 1,
+          "unit": "px",
+          "label": "Font Size",
+          "default": 16
+        },
+        {
+          "type": "select",
+          "id": "font_style",
+          "label": "Font Style",
+          "options": [
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "bold",
+              "label": "Bold"
+            },
+            {
+              "value": "italic",
+              "label": "Italic"
+            }
+          ],
+          "default": "normal"
+        },
+        {
+          "type": "checkbox",
+          "id": "highlight_text",
+          "label": "Highlight Text",
+          "default": false
+        },
+        {
+          "type": "color",
+          "id": "highlight_color",
+          "label": "Highlight Color",
+          "default": "#FFFF00"
+        }
+      ]
+    },
+    {
+      "type": "custom_options_picker",
+      "name": "Custom Options Picker",
+      "limit": 3,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Custom Options Picker",
+          "label": "Block Label"
+        },        
+        {
+          "type": "text",
+          "id": "property_name",
+          "label": "Property Name",
+          "default": "Custom_Picker"
+        }, 
+        {
+          "type": "select",
+          "id": "picker_type",
+          "options": [
+            {
+              "value": "dropdown",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.options__1.label"
+            },
+            {
+              "value": "button",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.options__2.label"
+            }
+          ],
+          "default": "button",
+          "label": "t:sections.main-product.blocks.variant_picker.settings.picker_type.label"
+        },
+        {
+          "type": "header",
+          "content": "Custom Swatch"
+        },
+        {
+          "id": "swatch_shape_custom",
+          "label": "Swatch (custom)",
+          "type": "select",
+          "info": "Variant picker style must be Pills to use the custom swatches", 
+          "options": [
+            {
+              "value": "circle",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__1.label"
+            },
+            {
+              "value": "square",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__2.label"
+            },
+            {
+              "value": "aspect_ratio",
+              "label": "Custom Aspect Ratio"
+            },
+            {
+              "value": "none",
+              "label": "t:sections.main-product.blocks.variant_picker.settings.swatch_shape.options__3.label"
+            }
+          ],
+          "default": "none"
+        },
+        {
+          "type": "text",
+          "id": "variant_swatch_metaobject",
+          "label": "Default Variant Swatch Map Metaobject",
+          "default": "variant-swatch-mapping",
+          "info": "Can be overridden with product metafield"
+        },
+        {
+          "type": "range",
+          "id": "swatch_size",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Size",
+          "default": 40
+        },
+        {
+          "type": "range",
+          "id": "custom_swatch_width",
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "unit": "px",
+          "label": "Swatch Width",
+          "info": "Activated when swatch shape is set to Custom Aspect Ratio",
+          "default": 40
+        }
+      ]
+    },
+    {
+      "type": "file_upload",
+      "name": "File Upload",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "enable_file_upload",
+          "label": "Metafield key",
+          "default": "enable_file_upload",
+          "info": "Specify the metafield to use to toggle file upload on or off"
+        },
+        {
+          "type": "text",
+          "id": "instruction_text",
+          "label": "Instruction Text",
+          "default": "Please upload your file here:"
+        },
+        {
+          "type": "range",
+          "id": "instruction_text_size",
+          "min": 12,
+          "max": 24,
+          "step": 1,
+          "unit": "px",
+          "label": "Instruction Text Size",
+          "default": 14
+        },
+        {
+          "type": "text",
+          "id": "upload_button_text",
+          "label": "Upload Button Text",
+          "default": "Upload File"
+        },
+        {
+          "type": "range",
+          "id": "button_padding_vertical",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "unit": "rem",
+          "label": "Button Vertical Padding",
+          "default": 1
+        },
+        {
+          "type": "range",
+          "id": "button_padding_horizontal",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "unit": "rem",
+          "label": "Button Horizontal Padding",
+          "default": 2
+        },
+        {
+          "type": "color",
+          "id": "button_color",
+          "label": "Button Color",
+          "default": "#000000"
+        },
+        {
+          "type": "color",
+          "id": "button_hover_color",
+          "label": "Button Hover Color",
+          "default": "#333"
+        },
+        {
+          "type": "range",
+          "id": "button_text_size",
+          "min": 12,
+          "max": 24,
+          "step": 1,
+          "unit": "px",
+          "label": "Button Text Size",
+          "default": 16
+        },
+        {
+          "type": "color",
+          "id": "button_text_color",
+          "label": "Button Text Color",
+          "default": "#FFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "allowed_file_types",
+          "label": "Allowed File Types",
+          "default": ".jpg,.png,.pdf",
+          "info": "Comma-separated list of file extensions (e.g., .jpg,.png,.pdf)"
+        },
+        {
+          "type": "number",
+          "id": "max_file_size",
+          "label": "Max File Size (MB)",
+          "default": 5
+        }
+      ]
+    },
+    
+
+
     {
       "type": "buy_buttons",
       "name": "t:sections.main-product.blocks.buy_buttons.name",
@@ -919,6 +2036,71 @@
       "name": "t:sections.main-product.blocks.description.name",
       "limit": 1
     },
+
+
+    {
+      "type": "variant_description",
+      "name": "Variant Description",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Variant Description",
+          "label": "Variant Description Name"
+        }, 
+        {
+          "type": "text",
+          "id": "variant_description_namespace",
+          "label": "Variant Description Metafield Namespace",
+          "default": "custom"
+        },
+        {
+          "type": "text",
+          "id": "variant_description_key",
+          "label": "Variant Description Metafield Key",
+          "default": "variant_description"
+        },
+      
+        {
+          "type": "select",
+          "id": "default_description_type",
+          "options": [
+            {
+              "value": "product_description",
+              "label": "Product Description"
+            },
+            {
+              "value": "richtext_description",
+              "label": "Rich Text"
+            },
+            {
+              "value": "page_description",
+              "label": "Page"
+            },
+            {
+              "value": "none",
+              "label": "None"
+            }
+          ],
+          "default": "product_description",
+          "label": "Fallback Variant Description",
+          "info": "Fallback source if variant description is empty"
+        },
+        {
+          "type": "richtext",
+          "id": "richtext_description",
+          "label": "Fallback Rich Text Variant Description"
+        },
+        {
+          "type": "page",
+          "id": "page_description",
+          "label": "Fallback Page Variant Description"
+        }
+      ]
+    },    
+
+
     {
       "type": "share",
       "name": "t:sections.main-product.blocks.share.name",
@@ -1447,7 +2629,20 @@
           "id": "enable_quick_add",
           "label": "t:sections.main-product.blocks.complementary_products.settings.enable_quick_add.label",
           "default": false
+        },
+
+        {
+          "type": "header",
+          "content": "Use Related Products"
+        },
+        {
+          "type": "checkbox",
+          "id": "use_related_products",
+          "label": "Use Related Products",
+          "default": false,
+          "info": "If enabled, the related products will be used instead of complementary products."
         }
+
       ]
     },
     {
@@ -2072,7 +3267,226 @@
           "info": "t:sections.main-product.blocks.icon_with_text.settings.heading.info"
         }
       ]
+    },
+
+
+    {
+      "type": "icon-with-text-custom",
+      "name": "Icon With Text Custom",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon_source",
+          "label": "Icon Source",
+          "options": [
+            {
+              "value": "product_metafield",
+              "label": "Product Metafield"
+            },
+            {
+              "value": "metaobject_entry",
+              "label": "Metaobject Entry"
+            }
+          ],
+          "default": "product_metafield"
+        },
+        {
+          "type": "text",
+          "id": "metaobject_entry_name",
+          "label": "Metaobject Entry Name"
+        },
+        {
+          "type": "select",
+          "id": "layout",
+          "options": [
+            {
+              "value": "horizontal",
+              "label": "t:sections.main-product.blocks.icon_with_text.settings.layout.options__1.label"
+            },
+            {
+              "value": "vertical",
+              "label": "t:sections.main-product.blocks.icon_with_text.settings.layout.options__2.label"
+            }
+          ],
+          "default": "horizontal",
+          "label": "t:sections.main-product.blocks.icon_with_text.settings.layout.label"
+        },
+        {
+          "type": "range",
+          "id": "icons_per_line",
+          "label": "Icons per Line (horizontal layout)",
+          "default": 3,
+          "min": 1,
+          "max": 5
+        },
+        {
+          "type": "range",
+          "id": "icons_horiz_padding_left",
+          "label": "Icons Left Padding (horizontal layout)",
+          "min": 0,
+          "step": 1,
+          "max": 100,
+          "default": 0
+        },
+        {
+          "type": "range",
+          "id": "icons_horiz_padding_right",
+          "label": "Icons Right Padding (horizontal layout)",
+          "min": 0,
+          "step": 1,
+          "max": 100,
+          "default": 0
+        },
+        {
+          "type": "range",
+          "id": "num_columns",
+          "label": "Number of Columns (vertical layout)",
+          "default": 1,
+          "min": 1,
+          "max": 3
+        },  
+        {
+          "type": "range",
+          "id": "icon_size",
+          "label": "Icon Size",
+          "min": 1,
+          "max": 10,
+          "step": 0.5,
+          "default": 4,
+          "unit": "rem"
+        },
+        {
+          "type": "select",
+          "id": "heading_size",
+          "label": "Heading Size",
+          "options": [
+            {
+              "value": "h3",
+              "label": "H3"
+            },
+            {
+              "value": "h4",
+              "label": "H4"
+            },
+            {
+              "value": "h5",
+              "label": "H5"
+            }
+          ],
+          "default": "h4"
+        }
+      ]
+    },
+    {
+      "type": "story_videos",
+      "name": "Story Videos",
+      "limit": 1,
+      "settings": [
+        {
+          "type": "checkbox",
+          "id": "enable_story_videos",
+          "label": "Enable Story Videos",
+          "default": true
+        },
+        {
+          "type": "text",
+          "id": "heading",
+          "default": "Story Videos",
+          "label": "Heading"
+        },
+        {
+          "type": "range",
+          "id": "heading_font_size",
+          "min": 12,
+          "max": 24,
+          "step": 1,
+          "unit": "px",
+          "label": "Heading Font Size",
+          "default": 16
+        },
+        {
+          "type": "select",
+          "id": "video_source",
+          "options": [
+            {
+              "value": "metaobject_entry",
+              "label": "Metaobject Entry"
+            },
+            {
+              "value": "product_metafield",
+              "label": "Product Metafield"
+            }
+          ],
+          "default": "metaobject_entry",
+          "label": "Video Source"
+        },
+        {
+          "type": "text",
+          "id": "metaobject_reference",
+          "label": "Metaobject Reference",
+          "info": "Enter the handle of the metaobject or the metafield reference"
+        },
+        {
+          "type": "select",
+          "id": "product_thumbnail_shape",
+          "label": "Product Page Thumbnail Shape",
+          "options": [
+            { "value": "circle", "label": "Circle" },
+            { "value": "square", "label": "Square" },
+            { "value": "3_4_rectangle", "label": "3:4 Rectangle" },
+            { "value": "9_16_rectangle", "label": "9:16 Rectangle" }
+          ],
+          "default": "3_4_rectangle"
+        },
+        {
+          "type": "range",
+          "id": "product_thumbnail_size",
+          "min": 50,
+          "max": 100,
+          "step": 10,
+          "unit": "px",
+          "label": "Product Page Thumbnail Size",
+          "default": 80
+        },
+        {
+          "type": "select",
+          "id": "overlay_thumbnail_shape",
+          "label": "Overlay Thumbnail Shape",
+          "options": [
+            { "value": "circle", "label": "Circle" },
+            { "value": "square", "label": "Square" },
+            { "value": "3_4_rectangle", "label": "3:4 Rectangle" },
+            { "value": "9_16_rectangle", "label": "9:16 Rectangle" }
+          ],
+          "default": "3_4_rectangle"
+        },
+        {
+          "type": "range",
+          "id": "overlay_thumbnail_size",
+          "min": 80,
+          "max": 150,
+          "step": 10,
+          "unit": "px",
+          "label": "Overlay Thumbnail Size",
+          "default": 100
+        },
+        {
+          "type": "checkbox",
+          "id": "enable_swipe_indicator",
+          "label": "Enable Swipe Indicator",
+          "default": true,
+          "info": "Displays a swipe prompt (mobile only)"
+        },
+        {
+          "type": "text",
+          "id": "swipe_indicator_text",
+          "label": "Swipe Indicator Text",
+          "default": "Swipe for next video"
+        }
+      ]
     }
+
+
   ],
   "settings": [
     {
@@ -2225,6 +3639,56 @@
       "default": false,
       "label": "t:sections.main-product.settings.enable_video_looping.label"
     },
+
+
+    {
+      "type": "header",
+      "content": "Selected Variant Image Grouping"
+    },
+    {
+      "type": "checkbox",
+      "id": "group_variants_enable",
+      "default": false,
+      "label": "Only Show Selected Variant Images"
+    },
+    {
+      "type": "select",
+      "id": "group_variants_source",
+      "options": [
+        {
+          "value": "metafield",
+          "label": "Metafield"
+        },
+        {
+          "value": "filename",
+          "label": "Filename"
+        },
+        {
+          "value": "alttext",
+          "label": "Alt Text"
+        }
+      ],
+      "default": "metafield",
+      "label": "Source reference for grouping variant images "
+    },
+    {
+      "type": "text",
+      "id": "variant_grouping_delimiter",
+      "label": "Variant Split Delimiter",
+      "default": "__",
+      "info": "Character or group of characters used to separate file name or alt text to extract the variant grouping reference name."
+    },
+    {
+      "type": "range",
+      "id": "variant_grouping_position",
+      "label": "Variant Name Position",
+      "default": 1,
+      "min": 1,
+      "max": 5,
+      "info": "Position of the variant grouping reference name after filename or alt text has been separated by the delimiter. Must be consistent across all filenames or alt text."
+    },
+
+
     {
       "type": "header",
       "content": "t:sections.all.padding.section_padding_heading"

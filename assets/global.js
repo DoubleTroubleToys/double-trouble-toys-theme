@@ -239,6 +239,10 @@ class QuantityInput extends HTMLElement {
   }
 
   onInputChange(event) {
+    const max = parseInt(this.input.dataset.max);
+    const min = parseInt(this.input.dataset.min);
+    if (max && this.input.value > max) this.input.value = max;
+    if (min && this.input.value < min) this.input.value = min;
     this.validateQtyRules();
   }
 

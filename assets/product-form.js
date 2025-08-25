@@ -15,6 +15,9 @@ if (!customElements.get('product-form')) {
         if (document.querySelector('cart-drawer')) this.submitButton.setAttribute('aria-haspopup', 'dialog');
 
         this.hideErrors = this.dataset.hideErrors === 'true';
+
+        this.upsellVariantId = this.dataset.upsellVariantId;
+        this.upsellExclusionList = this.dataset.upsellExclusionList ? this.dataset.upsellExclusionList.split(',').map(id => id.trim()).filter(Boolean) : [];
       }
 
       onSubmitHandler(evt) {
@@ -42,7 +45,18 @@ if (!customElements.get('product-form')) {
         }
         config.body = formData;
 
-        fetch(`${routes.cart_add_url}`, config)
+        //fetch(`${routes.cart_add_url}`, config)
+        fetch(`${routes.cart_url}.js`)
+          .then((response) => response.json())
+          .then((cartState) => {
+            const incomingVariantId = formData.get('id');
+            if (cartState.item_count === 0 && this.upsellVariantId && !this.upsellExclusionList.includes(incomingVariantId)) {
+              return fetch(`${routes.cart_add_url}`, this.getUpsellProductConfig());
+            }
+          })
+          .then(() => {
+            return fetch(`${routes.cart_add_url}`, config);
+          })
           .then((response) => response.json())
           .then((response) => {
             if (response.status) {
@@ -107,6 +121,19 @@ if (!customElements.get('product-form')) {
 
             CartPerformance.measureFromEvent("add:user-action", evt);
           });
+      }
+
+      getUpsellProductConfig() {
+        const upsellFormData = new FormData();
+        upsellFormData.append('id', this.upsellVariantId);
+        upsellFormData.append('quantity', 1);
+
+        const config = fetchConfig('javascript');
+        config.headers['X-Requested-With'] = 'XMLHttpRequest';
+        delete config.headers['Content-Type'];
+        config.body = upsellFormData;
+
+        return config;
       }
 
       handleErrorMessage(errorMessage = false) {

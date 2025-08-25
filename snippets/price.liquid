@@ -21,6 +21,12 @@
     assign target = product
   endif
 
+  if disable_cart_upsell_currency_code
+    assign currency_code_enabled = false
+  else
+    assign currency_code_enabled = settings.currency_code_enabled
+  endif
+
   assign compare_at_price = target.compare_at_price
   assign price = target.price | default: 1999
   assign price_min = product.price_min
@@ -29,7 +35,7 @@
   assign money_price = price | money
   assign money_price_min = price_min | money
   assign money_price_max = price_max | money
-  if settings.currency_code_enabled
+  if currency_code_enabled
     assign money_price = price | money_with_currency
     assign money_price_min = price_min | money_with_currency
     assign money_price_max = price_max | money_with_currency
@@ -67,7 +73,7 @@
               </span>
               <span>
                 <s class="price-item price-item--regular variant-item__old-price">
-                  {% if settings.currency_code_enabled %}
+                  {% if currency_code_enabled %}
                     {{ compare_at_price | money_with_currency }}
                   {% else %}
                     {{ compare_at_price | money }}
@@ -95,7 +101,7 @@
           <span class="visually-hidden visually-hidden--inline">{{ 'products.product.price.regular_price' | t }}</span>
           <span>
             <s class="price-item price-item--regular">
-              {% if settings.currency_code_enabled %}
+              {% if currency_code_enabled %}
                 {{ compare_at_price | money_with_currency }}
               {% else %}
                 {{ compare_at_price | money }}
@@ -125,12 +131,108 @@
     </div>
     {%- if show_badges -%}
       <span class="badge price__badge-sale color-{{ settings.sale_badge_color_scheme }}">
+
+        {% if settings.show_sale_pc_off %}
+          {%- assign difference = product.selected_or_first_available_variant.compare_at_price | minus: product.selected_or_first_available_variant.price -%}
+          {%- assign float_difference = difference | times: 1.0 -%}
+          {%- assign discount_fraction = float_difference | divided_by: product.selected_or_first_available_variant.compare_at_price -%}
+          {%- assign discount_percentage = discount_fraction | times: 100 | round -%}
+          {{ discount_percentage }}{{ settings.show_sale_pc_off_text }}
+        {% else %}
+
         {{ 'products.product.on_sale' | t }}
+
+        {% endif %}
       </span>
 
       <span class="badge price__badge-sold-out color-{{ settings.sold_out_badge_color_scheme }}">
         {{ 'products.product.sold_out' | t }}
       </span>
+
+
+      {%- if settings.badge_display_order == 'normal' -%}
+        {%- if product.metafields.custom.custom_badge_1 == true -%}
+          {%- if settings.custom_badge_1_enable == "product_page" or settings.custom_badge_1_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_1_option, 
+               custom_badge_color_scheme: settings.custom_badge_1_color_scheme, 
+               custom_badge_text: settings.custom_badge_1_text, 
+               custom_badge_image: settings.custom_badge_1_image, 
+               custom_badge_image_width: settings.custom_badge_1_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if product.metafields.custom.custom_badge_2 == true -%}
+          {%- if settings.custom_badge_2_enable == "product_page" or settings.custom_badge_2_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_2_option, 
+               custom_badge_color_scheme: settings.custom_badge_2_color_scheme, 
+               custom_badge_text: settings.custom_badge_2_text, 
+               custom_badge_image: settings.custom_badge_2_image, 
+               custom_badge_image_width: settings.custom_badge_2_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if product.metafields.custom.custom_badge_3 == true -%}
+          {%- if settings.custom_badge_3_enable == "product_page" or settings.custom_badge_3_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_3_option, 
+               custom_badge_color_scheme: settings.custom_badge_3_color_scheme, 
+               custom_badge_text: settings.custom_badge_3_text, 
+               custom_badge_image: settings.custom_badge_3_image, 
+               custom_badge_image_width: settings.custom_badge_3_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+      {% else %}
+        {%- if product.metafields.custom.custom_badge_3 == true -%}
+          {%- if settings.custom_badge_3_enable == "product_page" or settings.custom_badge_3_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_3_option, 
+               custom_badge_color_scheme: settings.custom_badge_3_color_scheme, 
+               custom_badge_text: settings.custom_badge_3_text, 
+               custom_badge_image: settings.custom_badge_3_image, 
+               custom_badge_image_width: settings.custom_badge_3_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if product.metafields.custom.custom_badge_2 == true -%}
+          {%- if settings.custom_badge_2_enable == "product_page" or settings.custom_badge_2_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_2_option, 
+               custom_badge_color_scheme: settings.custom_badge_2_color_scheme, 
+               custom_badge_text: settings.custom_badge_2_text, 
+               custom_badge_image: settings.custom_badge_2_image, 
+               custom_badge_image_width: settings.custom_badge_2_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if product.metafields.custom.custom_badge_1 == true -%}
+          {%- if settings.custom_badge_1_enable == "product_page" or settings.custom_badge_1_enable == "both" -%}
+            {%- render 'custom-badge-product-page', 
+               product: product,
+               section_id: section.id,
+               custom_badge_option: settings.custom_badge_1_option, 
+               custom_badge_color_scheme: settings.custom_badge_1_color_scheme, 
+               custom_badge_text: settings.custom_badge_1_text, 
+               custom_badge_image: settings.custom_badge_1_image, 
+               custom_badge_image_width: settings.custom_badge_1_image_width 
+            -%}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endif -%}
+  
+
     {%- endif -%}
   </div>
 {% endunless %}

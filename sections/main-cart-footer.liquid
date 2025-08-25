@@ -23,6 +23,9 @@
   data-id="{{ section.id }}"
 >
   <div class="page-width">
+
+    {% render 'cart-upsell-custom' %}
+
     <div class="cart__footer isolate section-{{ section.id }}-padding">
       {%- if settings.show_cart_note -%}
         <cart-note class="cart__note field">
@@ -44,6 +47,11 @@
               {% render block %}
             {%- when 'subtotal' -%}
               <div class="js-contents" {{ block.shopify_attributes }}>
+
+                {%- unless settings.cart_type == 'drawer' -%}
+                  {% render 'cart-discount-codes-custom' %}
+                {%- endunless -%}
+
                 <div>
                   {%- if cart.cart_level_discount_applications.size > 0 -%}
                     <ul class="discounts list-unstyled" role="list" aria-label="{{ 'customer.order.discount' | t }}">

@@ -31,7 +31,18 @@ class CartDrawer extends HTMLElement {
     if (cartDrawerNote && !cartDrawerNote.hasAttribute('role')) this.setSummaryAccessibility(cartDrawerNote);
     // here the animation doesn't seem to always get triggered. A timeout seem to help
     setTimeout(() => {
+      const cartDrawerItems = this.querySelector('cart-drawer-items');
+      if (cartDrawerItems) {
+        cartDrawerItems.updateCartUpsellToggleState();
+        fetch(`${routes.cart_url}.js`)
+          .then((response) => response.json())
+          .then((parsedState) => {
+            cartDrawerItems.updateCartUpsellVisibility(parsedState);
+          })
+      }
+
       this.classList.add('animate', 'active');
+
     });
 
     this.addEventListener(
